@@ -8,6 +8,7 @@ Interaktive HTML-Animationen für den Unterricht in der Elektrotechnik. Jede Ani
 | --- | --- |
 | `induktionsgesetz/` | Magnet dreht sich über einer Spule, Fluss und induzierte Spannung am Oszilloskop |
 | `zeigerdiagramm/` | Drehstromgenerator mit Zeigerdiagramm, Liniendiagramm und Momentanwerten |
+| `rsa/` | RSA: Schlüsselerzeugung aus einem Primzahlprodukt, Ver- und Entschlüsseln, Faktorisieren durch Probieren |
 
 ## Struktur
 

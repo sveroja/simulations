@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>RSA: Öffentlicher Schlüssel aus einem Primzahlprodukt</title>
+<style>
+:root {
+  --bg: #f4f6f9; --surface: #ffffff; --ink: #1c2430; --muted: #5b6675;
+  --grid: #dfe4eb; --axis: #98a3b1; --focus: #1f6fb2;
+  --pub: #1f6fb2; --priv: #c2410c; --ok: #2f8a4f; --tile: #eef1f5;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12161c; --surface: #1a2029; --ink: #e6ebf1; --muted: #9aa6b4;
+    --grid: #29323e; --axis: #56657a; --focus: #5aa6e8;
+    --pub: #5aa6e8; --priv: #f08a4b; --ok: #45a96a; --tile: #222a35;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12161c; --surface: #1a2029; --ink: #e6ebf1; --muted: #9aa6b4;
+  --grid: #29323e; --axis: #56657a; --focus: #5aa6e8;
+  --pub: #5aa6e8; --priv: #f08a4b; --ok: #45a96a; --tile: #222a35;
+}
+*, *::before, *::after { box-sizing: inherit; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 1.05rem; line-height: 1.45;
+}
+.wrap { max-width: 1280px; margin: 0 auto; padding: 1.25rem 1rem 2rem; }
+h1 { font-size: 1.9rem; font-weight: 700; margin: 0 0 .25rem; letter-spacing: -.01em; }
+.lead { margin: 0 0 1.1rem; color: var(--muted); max-width: 80ch; }
+.box { background: var(--surface); border: 1px solid var(--grid); border-radius: 6px; padding: 1rem; margin-top: 1rem; }
+.box > h2 { font-size: 1.2rem; margin: 0 0 .2rem; }
+.box > .sub { margin: 0 0 .8rem; color: var(--muted); max-width: 80ch; }
+.cols { display: grid; grid-template-columns: 1fr 1.4fr; gap: 1.2rem; }
+h3 { font-size: 1.02rem; margin: 0 0 .5rem; }
+
+.btn { font: inherit; font-size: .98rem; border: 1px solid var(--axis); border-radius: 6px; padding: .45rem .9rem; background: transparent; color: var(--ink); cursor: pointer; }
+.btn.primary { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.btn:disabled { opacity: .45; cursor: default; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.field { margin: .6rem 0; }
+.field label { display: flex; justify-content: space-between; gap: 1rem; font-weight: 600; }
+.field label span { font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
+select, input[type="text"], input[type="number"] {
+  font: inherit; padding: .3rem .45rem; border: 1px solid var(--axis); border-radius: 6px;
+  background: var(--surface); color: var(--ink);
+}
+select { min-width: 6rem; }
+input[type="text"] { width: 100%; text-transform: uppercase; letter-spacing: .05em; }
+input[type="number"] { width: 6.5rem; }
+input[type="range"] { width: 100%; accent-color: var(--ink); }
+.row { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; margin-top: .6rem; }
+.note { margin: .7rem 0 0; color: var(--muted); font-size: .98rem; }
+.warn { color: var(--priv); font-weight: 600; }
+
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: .4rem .5rem; border-bottom: 1px solid var(--grid); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: .95rem; }
+td.calc { color: var(--muted); }
+td.num, th.num { text-align: right; }
+td.big { font-size: 1.25rem; font-weight: 700; }
+.pub { color: var(--pub); } .priv { color: var(--priv); } .ok { color: var(--ok); }
+
+.keys { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; margin-top: 1rem; }
+.key { border: 1px solid var(--grid); border-left: 4px solid; border-radius: 6px; padding: .7rem .9rem; }
+.key.pub { border-left-color: var(--pub); }
+.key.priv { border-left-color: var(--priv); }
+.key .label { font-weight: 700; }
+.key .val { font-size: 1.45rem; font-weight: 700; font-variant-numeric: tabular-nums; margin: .15rem 0; }
+.key .hint { color: var(--muted); font-size: .95rem; }
+
+.formula { display: inline-block; font-variant-numeric: tabular-nums; padding: .15rem .5rem; border-radius: 4px; background: var(--tile); }
+.cipher { font-variant-numeric: tabular-nums; font-weight: 700; word-break: break-word; }
+
+.tiles { display: flex; flex-wrap: wrap; gap: 4px; margin-top: .8rem; }
+.tile {
+  min-width: 2.4rem; padding: .25rem .2rem; text-align: center; border-radius: 4px;
+  background: var(--tile); color: var(--muted); font-size: .9rem; font-variant-numeric: tabular-nums;
+  border: 1px solid transparent;
+}
+.tile.no { background: transparent; border-color: var(--grid); color: var(--axis); text-decoration: line-through; }
+.tile.cur { border-color: var(--ink); color: var(--ink); font-weight: 700; }
+.tile.hit { background: var(--priv); border-color: var(--priv); color: #fff; font-weight: 700; text-decoration: none; }
+.status { margin-top: .8rem; font-weight: 600; min-height: 1.5em; }
+
+@media (max-width: 860px) {
+  .cols { grid-template-columns: 1fr; }
+  h1 { font-size: 1.6rem; }
+}
+@media (max-width: 520px) {
+  .keys { grid-template-columns: 1fr; }
+  .hide-sm { display: none; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p style="margin:0 0 .6rem"><a href="../" style="color:var(--muted)">← Zur Übersicht</a></p>
+  <h1>RSA: Warum der öffentliche Schlüssel ein Primzahlprodukt ist</h1>
+  <p class="lead">Zwei Primzahlen zu multiplizieren geht schnell. Das Produkt wieder in seine Primzahlen zu zerlegen, dauert bei großen Zahlen praktisch ewig. Darauf beruht RSA: Das Produkt n wird veröffentlicht, die beiden Primzahlen bleiben geheim.</p>
+
+  <!-- Schritt 1 -->
+  <section class="box" aria-labelledby="h1s">
+    <h2 id="h1s">Schritt 1: Schlüssel erzeugen</h2>
+    <p class="sub">Die Empfängerin wählt zwei Primzahlen p und q. Hier sind sie klein, damit man mitrechnen kann. Echte Schlüssel verwenden Primzahlen mit über 300 Stellen.</p>
+    <div class="cols">
+      <div>
+        <div class="field">
+          <label for="p">Primzahl p</label>
+          <select id="p"></select>
+        </div>
+        <div class="field">
+          <label for="q">Primzahl q</label>
+          <select id="q"></select>
+        </div>
+        <div class="field">
+          <label for="e">Exponent e <span>muss teilerfremd zu φ(n) sein</span></label>
+          <select id="e"></select>
+        </div>
+        <p class="warn" id="pqWarn" hidden>p und q müssen verschieden sein. q wurde angepasst.</p>
+      </div>
+      <div>
+        <table>
+          <thead><tr><th>Größe</th><th>Berechnung</th><th class="num">Wert</th></tr></thead>
+          <tbody>
+            <tr><td><b>n</b></td><td class="calc" id="nCalc"></td><td class="num big pub" id="nVal"></td></tr>
+            <tr><td><b>φ(n)</b></td><td class="calc" id="phiCalc"></td><td class="num big" id="phiVal"></td></tr>
+            <tr><td><b>e</b></td><td class="calc" id="eCalc"></td><td class="num big pub" id="eVal"></td></tr>
+            <tr><td><b>d</b></td><td class="calc" id="dCalc"></td><td class="num big priv" id="dVal"></td></tr>
+          </tbody>
+        </table>
+        <p class="note">φ(n) lässt sich nur mit p und q leicht ausrechnen. Ohne φ(n) findet man d nicht. Wer also nur n kennt, kommt nicht an den privaten Schlüssel.</p>
+      </div>
+    </div>
+    <div class="keys">
+      <div class="key pub">
+        <div class="label pub">Öffentlicher Schlüssel (n, e)</div>
+        <div class="val" id="pubKey"></div>
+        <div class="hint">Darf jeder kennen. Damit wird verschlüsselt.</div>
+      </div>
+      <div class="key priv">
+        <div class="label priv">Privater Schlüssel d</div>
+        <div class="val" id="privKey"></div>
+        <div class="hint">Bleibt geheim. Damit wird entschlüsselt. p und q werden danach gelöscht.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Schritt 2 -->
+  <section class="box" aria-labelledby="h2s">
+    <h2 id="h2s">Schritt 2: Nachricht verschlüsseln und entschlüsseln</h2>
+    <p class="sub">Jeder Buchstabe wird in eine Zahl m umgewandelt (Zeichencode, A = 65 bis Z = 90). Der Absender verschlüsselt mit dem öffentlichen Schlüssel, nur die Empfängerin kann mit d entschlüsseln.</p>
+    <div class="cols">
+      <div>
+        <div class="field">
+          <label for="msg">Nachricht <span>nur A–Z, höchstens 12 Zeichen</span></label>
+          <input id="msg" type="text" maxlength="12" value="HALLO" autocomplete="off" spellcheck="false">
+        </div>
+        <p class="note">Verschlüsseln: <span class="formula pub" id="encF"></span></p>
+        <p class="note">Entschlüsseln: <span class="formula priv" id="decF"></span></p>
+        <p class="note">Geheimtext, wie er übertragen wird:<br><span class="cipher" id="cipher"></span></p>
+      </div>
+      <div>
+        <table>
+          <thead><tr><th>Zeichen</th><th class="num">m</th><th class="num pub">c = m<sup>e</sup> mod n</th><th class="num priv">c<sup>d</sup> mod n</th><th class="hide-sm">Ergebnis</th></tr></thead>
+          <tbody id="msgBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Schritt 3 -->
+  <section class="box" aria-labelledby="h3s">
+    <h2 id="h3s">Schritt 3: Der Angreifer kennt nur n und e</h2>
+    <p class="sub">Um d zu berechnen, muss der Angreifer n in p und q zerlegen. Ohne Trick bleibt nur Probieren: Ist n durch 2 teilbar? Durch 3? Durch 4? … Es genügt, bis zur Wurzel aus n zu probieren.</p>
+    <div class="cols">
+      <div>
+        <h3>Selbst knacken</h3>
+        <p style="margin:0">Zerlegen Sie <b class="pub" id="chN"></b> in zwei Faktoren:</p>
+        <div class="row">
+          <input id="fa" type="number" min="2" aria-label="Erster Faktor"> ×
+          <input id="fb" type="number" min="2" aria-label="Zweiter Faktor">
+          <button id="check" class="btn">Prüfen</button>
+        </div>
+        <p class="note" id="chOut" aria-live="polite"></p>
+
+        <h3 style="margin-top:1.2rem">Computer probieren lassen</h3>
+        <div class="row" style="margin-top:0">
+          <button id="run" class="btn primary">Probieren starten</button>
+          <button id="reset" class="btn">Zurücksetzen</button>
+        </div>
+        <div class="field">
+          <label for="speed">Tempo <span id="speedOut"></span></label>
+          <input id="speed" type="range" min="1" max="40" step="1" value="6">
+        </div>
+      </div>
+      <div>
+        <h3>Probierte Teiler von 2 bis √n</h3>
+        <div class="tiles" id="tiles" aria-hidden="true"></div>
+        <div class="status" id="status" aria-live="polite"></div>
+      </div>
+    </div>
+
+    <h3 style="margin-top:1.4rem">Und bei echten Schlüsseln?</h3>
+    <p style="margin:0 0 .5rem;color:var(--muted);max-width:80ch">Angenommen, ein Computer schafft eine Milliarde Versuche pro Sekunde. Die Zahl der nötigen Versuche wächst mit der Wurzel aus n: Jede zwei zusätzlichen Stellen bedeuten zehnmal so viele Versuche.</p>
+    <table>
+      <thead><tr><th>Stellen von n</th><th class="num">Versuche (rund)</th><th class="num">Dauer</th></tr></thead>
+      <tbody id="scaleBody"></tbody>
+    </table>
+    <p class="note">Zum Vergleich: Das Universum ist etwa 1,4 · 10<sup>10</sup> Jahre alt. Es gibt schlauere Verfahren als reines Probieren, aber auch mit ihnen ist ein 2048-Bit-Schlüssel mit heutigen Computern nicht zu knacken.</p>
+  </section>
+</div>
+
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  const PRIMES = [11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97];
+  const E_CAND = [3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73];
+  const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const fmt = v => v.toLocaleString("de-DE");
+
+  const gcd = (a, b) => { while (b) [a, b] = [b, a % b]; return a; };
+  function modInv(a, m) {
+    let [r0, r1] = [m, a], [t0, t1] = [0, 1];
+    while (r1) { const q = Math.floor(r0 / r1); [r0, r1] = [r1, r0 - q * r1]; [t0, t1] = [t1, t0 - q * t1]; }
+    return ((t0 % m) + m) % m;
+  }
+  function modPow(b, e, m) {
+    let r = 1n, x = BigInt(b) % BigInt(m), k = BigInt(e); const M = BigInt(m);
+    while (k > 0n) { if (k & 1n) r = r * x % M; x = x * x % M; k >>= 1n; }
+    return Number(r);
+  }
+
+  const s = { p: 61, q: 53, e: 17, n: 0, phi: 0, d: 0 };
+
+  function fillSelect(el, values, val) {
+    el.innerHTML = values.map(v => `<option value="${v}"${v === val ? " selected" : ""}>${v}</option>`).join("");
+  }
+  fillSelect($("p"), PRIMES, s.p);
+  fillSelect($("q"), PRIMES, s.q);
+
+  function computeKeys() {
+    s.p = +$("p").value; s.q = +$("q").value;
+    const same = s.p === s.q;
+    $("pqWarn").hidden = !same;
+    if (same) {
+      s.q = PRIMES[(PRIMES.indexOf(s.q) + 1) % PRIMES.length];
+      $("q").value = s.q;
+    }
+    s.n = s.p * s.q; s.phi = (s.p - 1) * (s.q - 1);
+    const valid = E_CAND.filter(e => e < s.phi && gcd(e, s.phi) === 1).slice(0, 12);
+    if (!valid.includes(s.e)) s.e = valid.includes(17) ? 17 : valid[0];
+    fillSelect($("e"), valid, s.e);
+    s.d = modInv(s.e, s.phi);
+
+    $("nCalc").textContent = `p · q = ${s.p} · ${s.q}`;
+    $("nVal").textContent = fmt(s.n);
+    $("phiCalc").textContent = `(p − 1) · (q − 1) = ${s.p - 1} · ${s.q - 1}`;
+    $("phiVal").textContent = fmt(s.phi);
+    $("eCalc").textContent = `kleiner als ${fmt(s.phi)}, kein gemeinsamer Teiler mit ${fmt(s.phi)}`;
+    $("eVal").textContent = s.e;
+    const prod = s.e * s.d, k = Math.floor(prod / s.phi);
+    $("dCalc").textContent = `so gewählt, dass e · d bei Teilung durch φ(n) Rest 1 lässt: ${s.e} · ${fmt(s.d)} = ${fmt(prod)} = ${k} · ${fmt(s.phi)} + 1`;
+    $("dVal").textContent = fmt(s.d);
+    $("pubKey").textContent = `(${fmt(s.n)}, ${s.e})`;
+    $("privKey").textContent = fmt(s.d);
+    $("chN").textContent = fmt(s.n);
+    $("chOut").textContent = "";
+    $("fa").value = ""; $("fb").value = "";
+
+    renderMessage();
+    resetAttack();
+  }
+
+  function renderMessage() {
+    const inp = $("msg");
+    const clean = inp.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 12);
+    if (inp.value !== clean) inp.value = clean;
+    $("encF").innerHTML = `c = m<sup>${s.e}</sup> mod ${fmt(s.n)}`;
+    $("decF").innerHTML = `m = c<sup>${fmt(s.d)}</sup> mod ${fmt(s.n)}`;
+    const rows = [], cs = [];
+    for (const ch of clean) {
+      const m = ch.charCodeAt(0);
+      const c = modPow(m, s.e, s.n);
+      const back = modPow(c, s.d, s.n);
+      cs.push(c);
+      rows.push(`<tr><td><b>${ch}</b></td><td class="num">${m}</td><td class="num pub"><b>${fmt(c)}</b></td><td class="num priv">${back}</td><td class="hide-sm ok"><b>${String.fromCharCode(back)}</b></td></tr>`);
+    }
+    $("msgBody").innerHTML = rows.join("") || `<tr><td colspan="5" class="calc">Bitte eine Nachricht eingeben.</td></tr>`;
+    $("cipher").textContent = cs.length ? cs.map(fmt).join("  ") : "–";
+  }
+
+  // Schritt 3: Probieren
+  const a = { t: 2, timer: null, done: false, limit: 2 };
+  function resetAttack() {
+    stopAttack();
+    a.t = 2; a.done = false; a.limit = Math.floor(Math.sqrt(s.n));
+    const tiles = [];
+    for (let i = 2; i <= a.limit; i++) tiles.push(`<span class="tile" id="t${i}">${i}</span>`);
+    $("tiles").innerHTML = tiles.join("");
+    $("status").textContent = `Bereit. Höchstens ${a.limit - 1} Versuche nötig, weil √${fmt(s.n)} ≈ ${a.limit}.`;
+    $("run").textContent = "Probieren starten"; $("run").disabled = false;
+  }
+  function stopAttack() { if (a.timer) { clearInterval(a.timer); a.timer = null; } }
+  function stepAttack() {
+    const prev = $("t" + (a.t - 1)); if (prev) prev.classList.remove("cur");
+    if (a.t > a.limit) { finish(null); return; }
+    const tile = $("t" + a.t);
+    const r = s.n % a.t;
+    if (r === 0) { tile.classList.add("hit"); finish(a.t); return; }
+    tile.classList.add("no", "cur");
+    $("status").textContent = `Versuch ${a.t - 1}: ${fmt(s.n)} : ${a.t} geht nicht auf (Rest ${r}).`;
+    a.t++;
+  }
+  function finish(f) {
+    stopAttack(); a.done = true;
+    $("run").textContent = "Fertig"; $("run").disabled = true;
+    if (f) {
+      const g = s.n / f;
+      $("status").innerHTML = `Gefunden nach ${f - 1} Versuchen: ${fmt(s.n)} = ${f} · ${g}. Damit kann der Angreifer φ(n) = ${fmt(s.phi)} und den privaten Schlüssel <span class="priv">d = ${fmt(s.d)}</span> berechnen.`;
+    } else {
+      $("status").textContent = "Kein Teiler gefunden.";
+    }
+  }
+  function runAttack() {
+    if (a.done) return;
+    if (a.timer) { stopAttack(); $("run").textContent = "Weiter"; return; }
+    const tps = +$("speed").value;
+    a.timer = setInterval(stepAttack, reduced ? 0 : 1000 / tps);
+    $("run").textContent = "Anhalten";
+  }
+  function updSpeed() {
+    $("speedOut").textContent = `${$("speed").value} Versuche pro Sekunde`;
+    if (a.timer) { stopAttack(); a.timer = null; runAttack(); }
+  }
+
+  function checkFactors() {
+    const x = parseInt($("fa").value, 10), y = parseInt($("fb").value, 10);
+    const out = $("chOut");
+    if (!(x > 1 && y > 1)) { out.textContent = "Bitte zwei Zahlen größer als 1 eingeben."; out.className = "note"; return; }
+    if (x * y === s.n) {
+      out.innerHTML = `<b class="ok">Richtig!</b> ${fmt(s.n)} = ${x} · ${y}. Damit ist der Schlüssel geknackt.`;
+    } else {
+      out.innerHTML = `Leider nicht: ${x} · ${y} = ${fmt(x * y)}.`;
+    }
+  }
+
+  // Skalierungstabelle
+  function sup(k) { return `10<sup>${k}</sup>`; }
+  const unit = (v, one, many) => `${fmt(v)} ${v === 1 ? one : many}`;
+  function duration(log10s) {
+    const sec = Math.pow(10, log10s);
+    if (sec < 1e-3) return "unter 1 Millisekunde";
+    if (sec < 1) return unit(Math.round(sec * 1000), "Millisekunde", "Millisekunden");
+    if (sec < 120) return unit(Math.round(sec), "Sekunde", "Sekunden");
+    if (sec < 7200) return unit(Math.round(sec / 60), "Minute", "Minuten");
+    if (sec < 172800) return unit(Math.round(sec / 3600), "Stunde", "Stunden");
+    const years = log10s - Math.log10(3.156e7);
+    if (sec < 3.156e7 * 2) return unit(Math.round(sec / 86400), "Tag", "Tage");
+    if (years < 6) return unit(Math.round(Math.pow(10, years)), "Jahr", "Jahre");
+    return `${sup(Math.round(years))} Jahre`;
+  }
+  const ROWS = [
+    [4, "wie oben"], [12, ""], [20, ""], [30, ""], [40, ""], [60, ""],
+    [100, ""], [309, "1024-Bit-Schlüssel"], [617, "2048-Bit-Schlüssel, heute üblich"]
+  ];
+  $("scaleBody").innerHTML = ROWS.map(([dg, lbl]) => {
+    const tries = dg / 2;
+    const tTxt = Number.isInteger(tries) ? sup(tries) : sup(Math.round(tries));
+    return `<tr><td><b>${dg}</b>${lbl ? ` <span style="color:var(--muted)">(${lbl})</span>` : ""}</td><td class="num">${tTxt}</td><td class="num"><b>${duration(tries - 9)}</b></td></tr>`;
+  }).join("");
+
+  $("p").addEventListener("change", computeKeys);
+  $("q").addEventListener("change", computeKeys);
+  $("e").addEventListener("change", () => { s.e = +$("e").value; computeKeys(); });
+  $("msg").addEventListener("input", renderMessage);
+  $("run").addEventListener("click", runAttack);
+  $("reset").addEventListener("click", resetAttack);
+  $("speed").addEventListener("input", updSpeed);
+  $("check").addEventListener("click", checkFactors);
+  $("fb").addEventListener("keydown", ev => { if (ev.key === "Enter") checkFactors(); });
+
+  updSpeed();
+  computeKeys();
+})();
+</script>
+</body>
+</html>
